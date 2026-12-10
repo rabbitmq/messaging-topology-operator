@@ -169,7 +169,7 @@ jobs:
     env:
       # Taken from https://hub.docker.com/r/kindest/node/tags
       # We should update this to match the maximum version of k8s supported by VKS and/or OCP
-      KIND_NODE_IMAGE: "kindest/node:v1.35.1"
+      KIND_NODE_IMAGE: "kindest/node:v1.37.0"
     steps:
     - name: Check out code
       uses: actions/checkout@v7

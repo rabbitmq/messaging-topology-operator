@@ -137,6 +137,8 @@ jobs:
           uses: helm/kind-action@v1
           with:
             cluster_name: top-op-testing
+            version: v0.33.0
+            node_image: kindest/node:v1.36.4
 
         - name: Install OLM
           run: |
