@@ -8,7 +8,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/vault/api v1.23.0
 	github.com/michaelklishin/rabbit-hole/v3 v3.6.0
-	github.com/onsi/ginkgo/v2 v2.36.0
+	github.com/onsi/ginkgo/v2 v2.37.0
 	github.com/onsi/gomega v1.45.0
 	github.com/rabbitmq/cluster-operator/v2 v2.23.3
 	gopkg.in/ini.v1 v1.68.0
