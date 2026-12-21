@@ -71,10 +71,10 @@ KUSTOMIZE_VERSION ?= v5.8.3
 CONTROLLER_TOOLS_VERSION ?= v0.23.0
 GOLANGCI_LINT_VERSION ?= v2.16.0
 YTT_VERSION ?= v0.56.0
-CMCTL_VERSION ?= v2.6.2
-CERT_MANAGER_VERSION ?= v1.15.1
+CMCTL_VERSION ?= v2.7.0
+CERT_MANAGER_VERSION ?= v1.22.0
 COUNTERFEITER_VERSION ?= v6.14.0
-GINKGO_VERSION ?= v2.38.0
+GINKGO_VERSION ?= v2.39.1
 YJ_VERSION ?= v5.1.0
 GOVULNCHECK_VERSION ?= v1.11.0
 OPENAPI_GEN_VERSION ?= master
@@ -528,7 +528,7 @@ $(CMCTL): $(LOCALBIN) $(LOCAL_TMP)
 	ln -sf "$$(realpath "$(CMCTL)-$(CMCTL_VERSION)-$(platform)-$(ARCHITECTURE)")" "$(CMCTL)"
 
 .PHONY: cert-manager
-cert-manager: ## Deploys Cert Manager from JetStack repo. Use CERT_MANAGER_VERSION to customise version e.g. v1.15.1
+cert-manager: ## Deploys Cert Manager from JetStack repo. Use CERT_MANAGER_VERSION to customise version e.g. v1.22.0
 	$(KUBECTL) apply -f https://github.com/jetstack/cert-manager/releases/download/$(CERT_MANAGER_VERSION)/cert-manager.yaml
 
 .PHONY: destroy-cert-manager
