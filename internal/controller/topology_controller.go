@@ -160,6 +160,8 @@ func (r *TopologyReconciler) handleRMQReferenceParseError(ctx context.Context, o
 		// If the object is not being deleted, but the RabbitmqCluster no longer exists, it could be that
 		// the Cluster is temporarily down. Requeue until it comes back up.
 		logger.Info("Could not generate rabbitClient for non existent cluster: " + err.Error())
+		object.SetStatusConditions([]topology.Condition{topology.NotReady(err.Error(), r.getStatusConditions(object))})
+		r.statusUpdate(ctx, object, logger)
 		return reconcile.Result{RequeueAfter: 10 * time.Second}, err
 	}
 	if errors.Is(err, rabbitmqclient.ErrClusterScaledToZero) && !object.GetDeletionTimestamp().IsZero() {

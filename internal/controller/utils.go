@@ -137,6 +137,12 @@ func handleRMQReferenceParseError(ctx context.Context, k8sClient client.Client, 
 		// If the object is not being deleted, but the RabbitmqCluster no longer exists, it could be that
 		// the Cluster is temporarily down. Requeue until it comes back up.
 		logger.Info("Could not generate rabbitClient for non existent cluster: " + err.Error())
+		*objectConditions = []topology.Condition{topology.NotReady(err.Error(), *objectConditions)}
+		if writerErr := clientretry.RetryOnConflict(clientretry.DefaultRetry, func() error {
+			return k8sClient.Status().Update(ctx, object)
+		}); writerErr != nil {
+			logger.Error(writerErr, failedStatusUpdate, "object", object.GetName())
+		}
 		return reconcile.Result{RequeueAfter: 10 * time.Second}, err
 	}
 	if errors.Is(err, rabbitmqclient.ErrResourceNotAllowed) {
