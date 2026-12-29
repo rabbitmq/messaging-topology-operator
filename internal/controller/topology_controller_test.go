@@ -20,6 +20,7 @@ import (
 	topology "github.com/rabbitmq/messaging-topology-operator/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 )
 
@@ -173,6 +174,91 @@ var _ = Describe("TopologyReconciler", func() {
 			credentials, _, _ := FakeRabbitMQClientFactoryArgsForCall(0)
 			expected := fmt.Sprintf("http://%s.%s.svc:15672", name, topologyNamespace)
 			Expect(credentials).Should(HaveKeyWithValue("uri", expected))
+		})
+	})
+
+	When("the referenced RabbitmqCluster is deleted and recreated", func() {
+		var (
+			cluster *rabbitmqv1beta1.RabbitmqCluster
+			queue   *topology.Queue
+		)
+
+		AfterEach(func() {
+			if queue != nil {
+				_ = k8sClient.Delete(ctx, queue)
+				Eventually(func() bool {
+					err := k8sClient.Get(ctx, types.NamespacedName{Name: queue.Name, Namespace: queue.Namespace}, &topology.Queue{})
+					return apierrors.IsNotFound(err)
+				}, 10*time.Second, 1*time.Second).Should(BeTrue())
+			}
+			if cluster != nil {
+				_ = k8sClient.Delete(ctx, cluster)
+			}
+		})
+
+		It("sets a NotReady condition while the cluster is gone and declares the queue again when it is back", func() {
+			Expect((&controller.TopologyReconciler{
+				Client:                topologyMgr.GetClient(),
+				APIReader:             topologyMgr.GetAPIReader(),
+				Type:                  &topology.Queue{},
+				ListType:              &topology.QueueList{},
+				Scheme:                topologyMgr.GetScheme(),
+				Recorder:              fakeRecorder,
+				RabbitmqClientFactory: fakeRabbitMQClientFactory,
+				ReconcileFunc:         &controller.QueueReconciler{},
+			}).SetupWithManager(topologyMgr)).To(Succeed())
+
+			readyCondition := func(status corev1.ConditionStatus) func() []topology.Condition {
+				return func() []topology.Condition {
+					_ = k8sClient.Get(ctx, types.NamespacedName{Name: queue.Name, Namespace: queue.Namespace}, queue)
+					if len(queue.Status.Conditions) == 0 || queue.Status.Conditions[0].Status != status {
+						return nil
+					}
+					return queue.Status.Conditions
+				}
+			}
+
+			cluster = &rabbitmqv1beta1.RabbitmqCluster{
+				Name: "recreated-rabbit", Namespace: topologyNamespace,
+			}
+			Expect(createRabbitmqClusterResources(k8sClient, cluster)).To(Succeed())
+
+			queue = &topology.Queue{
+				Name: "recreated-rabbit-queue", Namespace: topologyNamespace,
+				Spec: topology.QueueSpec{RabbitmqClusterReference: topology.RabbitmqClusterReference{
+					Name:      cluster.Name,
+					Namespace: topologyNamespace,
+				}},
+			}
+			fakeRabbitMQClient.DeclareQueueReturns(commonHttpCreatedResponse, nil)
+			fakeRabbitMQClient.DeleteQueueReturns(commonHttpDeletedResponse, nil)
+			Expect(k8sClient.Create(ctx, queue)).To(Succeed())
+			Eventually(readyCondition(corev1.ConditionTrue), 10*time.Second, 1*time.Second).ShouldNot(BeEmpty())
+
+			Expect(k8sClient.Delete(ctx, cluster)).To(Succeed())
+			Eventually(readyCondition(corev1.ConditionFalse), 10*time.Second, 1*time.Second).Should(ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":    Equal(topology.ConditionType("Ready")),
+				"Message": ContainSubstring("RabbitmqCluster object does not exist"),
+			})))
+
+			declareCalls := fakeRabbitMQClient.DeclareQueueCallCount()
+			cluster = &rabbitmqv1beta1.RabbitmqCluster{
+				Name: "recreated-rabbit", Namespace: topologyNamespace,
+			}
+			Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
+			cluster.Status = rabbitmqv1beta1.RabbitmqClusterStatus{
+				Binding: &corev1.LocalObjectReference{Name: cluster.Name + "-user-credentials"},
+				DefaultUser: &rabbitmqv1beta1.RabbitmqClusterDefaultUser{
+					ServiceReference: &rabbitmqv1beta1.RabbitmqClusterServiceReference{
+						Name:      cluster.Name,
+						Namespace: cluster.Namespace,
+					},
+				},
+			}
+			cluster.Status.SetConditions([]runtime.Object{})
+			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			Eventually(readyCondition(corev1.ConditionTrue), 30*time.Second, 1*time.Second).ShouldNot(BeEmpty())
+			Expect(fakeRabbitMQClient.DeclareQueueCallCount()).To(BeNumerically(">", declareCalls))
 		})
 	})
 
