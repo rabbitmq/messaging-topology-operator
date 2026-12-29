@@ -12,6 +12,7 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	rabbithole "github.com/michaelklishin/rabbit-hole/v3"
@@ -39,8 +40,8 @@ func GenerateBindingInfo(binding *topology.Binding) (*rabbithole.BindingInfo, er
 // Generate binding properties key which is necessary when deleting a binding
 // Binding properties key is:
 // when routing key and argument are not provided, properties key is "~"
-// when routing key is set and no argument is provided, properties key is the routing key itself
-// if routing key has character '~', it's replaced by '%7E'
+// when routing key is set and no argument is provided, properties key is the URL-encoded routing key,
+// the same way the server encodes it; character '~' is additionally replaced by '%7E'
 // when arguments are provided, properties key is the routing key (could be empty) plus the hash of arguments
 // the hash function used is 'erlang:phash2' and it's erlang specific; GeneratePropertiesKey returns empty
 // string if arguments are provided (deletion not supported)
@@ -50,7 +51,7 @@ func GeneratePropertiesKey(binding *topology.Binding) string {
 		return "~"
 	}
 	if binding.Spec.Arguments == nil {
-		return strings.ReplaceAll(binding.Spec.RoutingKey, "~", "%7E")
+		return strings.ReplaceAll(url.QueryEscape(binding.Spec.RoutingKey), "~", "%7E")
 	}
 
 	return ""

@@ -100,6 +100,18 @@ var _ = Describe("Binding", func() {
 				propertiesKey := internal.GeneratePropertiesKey(binding)
 				Expect(propertiesKey).To(Equal("special%7Erouting%7Ekey"))
 			})
+
+			DescribeTable("encodes the routing key the way the server does",
+				func(routingKey, expected string) {
+					binding.Spec.RoutingKey = routingKey
+					Expect(internal.GeneratePropertiesKey(binding)).To(Equal(expected))
+				},
+				Entry("hash", "orders.#", "orders.%23"),
+				Entry("slash", "a/b", "a%2Fb"),
+				Entry("plus", "application/vnd.api+json", "application%2Fvnd.api%2Bjson"),
+				Entry("percent", "100%25", "100%2525"),
+				Entry("space", "a b", "a+b"),
+			)
 		})
 	})
 })
